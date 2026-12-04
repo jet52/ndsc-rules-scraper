@@ -24,6 +24,13 @@ class RuleVersion:
     # appendices and tables). That sentinel is "effective date not published",
     # not "no version": the page IS the current text. Ratified JT 2026-08-30.
     date_unpublished: bool = False
+    # A page whose table holds dated rows that are ALL closed and one open
+    # 01/01/0001 row (N.D.R.Ct. 6.5, N.D.R. Proc. R. 17, N.D.R. Local Ct. P.R.
+    # 15): the placeholder row is the current version, and effective_date is
+    # the latest Obsolete Date of the dated rows — an INFERENCE from the
+    # court's own table, never a date the court published for this version.
+    # JT 2026-12-04.
+    date_inferred: bool = False
 
 
 @dataclass
@@ -263,9 +270,32 @@ class VersionHistoryExtractor:
             (sentinels if sentinel else versions).append(rv)
 
         if sentinels:
-            if versions:
-                # A dated history AND a placeholder row: the dated rows are the
-                # record; the placeholder cannot be ordered against them.
+            if (versions and len(sentinels) == 1 and sentinels[0].is_current
+                    and all(v.obsolete_date for v in versions)):
+                # Every dated row is closed and the placeholder row is the
+                # only open one: it IS the current version. Until 2026-12-04
+                # it was dropped, which left the mirror holding the last
+                # OBSOLETE text as current (three rules, one of them
+                # repealed). The court publishes no effective date for it;
+                # the latest Obsolete Date in the table is when the text
+                # before it stopped, so that is the earliest day it can have
+                # taken effect and the date it is given, flagged as inferred.
+                cur = sentinels[0]
+                cur.effective_date = max(v.obsolete_date for v in versions)
+                cur.date_unpublished = False
+                cur.date_inferred = True
+                if self.logger:
+                    self.logger.info(
+                        f"Placeholder-dated current row after {len(versions)} closed "
+                        f"version(s) for {rule_url} — current text, effective date "
+                        f"INFERRED as {cur.effective_date} (the prior version's "
+                        f"obsolete date)"
+                    )
+                versions.append(cur)
+            elif versions:
+                # A dated history with an OPEN dated row AND a placeholder
+                # row: the dated rows are the record; the placeholder cannot
+                # be ordered against them.
                 if self.logger:
                     self.logger.warning(
                         f"{len(sentinels)} sentinel-dated row(s) alongside "

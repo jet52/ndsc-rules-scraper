@@ -647,9 +647,9 @@ class UpdateOrchestrator:
         for content in all_missing_versions:
             prev_effective_date = prev_dates.get(content.rule_number)
 
-            if content.effective_date is None:
-                # No date to filter committee minutes against; the git
-                # manager writes the title/source/status body itself.
+            if content.effective_date is None or getattr(content, 'date_inferred', False):
+                # No published date to filter committee minutes against; the
+                # git manager writes the title/source/status body itself.
                 commit_body = ""
             else:
                 commit_body = self.commit_message_builder.build_message(
@@ -670,6 +670,7 @@ class UpdateOrchestrator:
                 commit_body=commit_body,
                 url=content.url,
                 is_current=content.is_current,
+                date_inferred=getattr(content, 'date_inferred', False),
             )
             if success:
                 stats['new_commits'] += 1

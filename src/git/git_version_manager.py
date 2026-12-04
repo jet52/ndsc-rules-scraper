@@ -15,6 +15,9 @@ from scraper import explanatory_notes as xn
 
 # Subject tail of a commit whose version the court dates 01/01/0001.
 UNPUBLISHED_SUBJECT = "Current text (effective date not published)"
+# Subject suffix of a commit whose date is inferred from the prior version's
+# Obsolete Date (RuleVersion.date_inferred).
+INFERRED_SUBJECT = "(date inferred, not published by the court)"
 
 # Subject tail of a commit that only updates explanatory-note sidecars. Dated
 # at OBSERVATION time (the note is cumulative and carries no date of its
@@ -248,6 +251,7 @@ All rules sourced from the [North Dakota Courts website](https://www.ndcourts.go
         commit_body: str = "",
         url: str = "",
         is_current: bool = False,
+        date_inferred: bool = False,
     ) -> bool:
         """
         Write a rule version and commit it with the appropriate date.
@@ -281,6 +285,11 @@ All rules sourced from the [North Dakota Courts website](https://www.ndcourts.go
             else:
                 date_str = effective_date.strftime('%B %d, %Y')
                 subject = f"Rule {rule_number}: Update effective {date_str}"
+                if date_inferred:
+                    # The marker ingest_rules (ndlaw-mcp) keys on. It must not
+                    # contain UNPUBLISHED_SUBJECT: this commit DOES carry a
+                    # date, an inferred one.
+                    subject += f" {INFERRED_SUBJECT}"
 
             if commit_body:
                 message = f"{subject}\n\n{commit_body}"
@@ -293,6 +302,11 @@ All rules sourced from the [North Dakota Courts website](https://www.ndcourts.go
                 if effective_date is None:
                     body_parts.append("Effective date: not published (the court's "
                                       "version table shows 01/01/0001)")
+                elif date_inferred:
+                    body_parts.append("Effective date: INFERRED, not published (the "
+                                      "court's version table shows 01/01/0001 for this "
+                                      "version; the date is the prior version's "
+                                      "Obsolete Date)")
                 message = f"{subject}\n\n" + '\n'.join(body_parts)
 
             self._commit(message=message, commit_date=effective_date)

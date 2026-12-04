@@ -65,6 +65,7 @@ class RuleVersionContent:
     url: str
     markdown: str
     explanatory_notes: str
+    date_inferred: bool = False   # see RuleVersion.date_inferred
 
 
 def _wrap_emphasis(text: str, marker: str) -> str:
@@ -155,6 +156,7 @@ class HistoricalVersionFetcher:
                 url=version.url,
                 markdown=markdown,
                 explanatory_notes=history.explanatory_notes,
+                date_inferred=getattr(version, 'date_inferred', False),
             )
 
         except requests.exceptions.RequestException as e:
